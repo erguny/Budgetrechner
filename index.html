@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0F8B6D">
 <title>Budgetrechner</title>
+<meta name="claude:search" content="Budgetrechner: ein deutscher Haushaltsbuch-Rechner mit Einnahmen, Ausgaben, Versicherungen und Sparplänen sowie Monats- und Jahresbilanz. Man gibt Zahlen ein, sieht was übrig bleibt und kann die Tabelle oder Sitzung sichern. Schlichtes, helles Design zum Wischen zwischen Seiten. Ähnlich einem Haushaltsbuch oder Budgetplaner.">
 <style>
   :root{
     --bg:#F4F6F8; --card:#FFFFFF; --ink:#172B3A; --muted:#6B7C8A; --line:#E3E8ED;
@@ -213,6 +214,8 @@
   /* overlay */
   .overlay{position:fixed;inset:0;background:rgba(23,43,58,.5);display:none;align-items:center;justify-content:center;z-index:80;padding:18px;backdrop-filter:blur(3px)}
   .overlay.show{display:flex}
+  .legal-links{text-align:center;padding:6px 0 18px}
+  .linkbtn{background:none;border:0;color:inherit;opacity:.6;font:inherit;font-size:.8em;text-decoration:underline;cursor:pointer;padding:8px}
   .modal{background:#fff;border-radius:22px;max-width:480px;width:100%;max-height:90dvh;overflow-y:auto;padding:24px}
   .modal h2{font-size:24px;margin-bottom:6px}
   .modal ul{list-style:none;margin:14px 0 18px;display:grid;gap:10px}
@@ -369,6 +372,7 @@
           <button class="btn" data-act="pdf">📄 PDF erstellen</button>
           <button class="btn ghost" data-act="csv">📊 Tabelle (Excel/CSV)</button>
           <button class="btn line" data-act="share">↗ Teilen</button>
+          <button class="btn line" data-act="saveSelf">⬇ Rechner als Datei speichern</button>
         </div>
         <p class="lead" style="margin:10px 0 0;font-size:12px">PDF: Es öffnet sich der Druckdialog – dort „Als PDF speichern“ wählen (auf dem Handy: Teilen → Sichern).</p>
         <div class="actions">
@@ -419,6 +423,7 @@
     <div><small>Frei verfügbar / Monat</small><b class="num pos" id="footFree">0,00 €</b></div>
     <button class="btn ghost small" data-act="goto" data-i="5">Zur Bilanz →</button>
   </footer>
+  <div class="legal-links"><button class="linkbtn" data-act="legal">Impressum &amp; Datenschutz</button></div>
 </div>
 
 <div id="combo"></div>
@@ -435,6 +440,20 @@
     <li><span>💾</span><span>Schließt du die Seite, sind die Eingaben weg. Mit „Sitzung sichern“ legst du bei Bedarf selbst eine Datei an.</span></li>
   </ul>
   <button class="btn block" id="btnWelcome">Verstanden, los geht’s</button>
+</div></div>
+
+<div class="overlay" id="legal"><div class="modal">
+  <h2>Impressum</h2>
+  <p><b>Angaben gemäß § 5 DDG</b><br>Yavuz Ergün<br>Bergbildstock 1<br>65396 Walluf<br>Deutschland</p>
+  <p><b>Kontakt:</b> E-Mail: ergun@duck.com</p>
+  <p><b>Hinweis:</b> Der Budgetrechner ist ein persönliches Projekt von Yavuz Ergün. Er ist kein Angebot, kein Produkt und keine Dienstleistung einer Versicherungsgesellschaft, Bank oder Agentur.</p>
+  <h2 style="margin-top:18px">Datenschutz</h2>
+  <p>Der Budgetrechner läuft vollständig in deinem Browser. Deine Eingaben werden weder gespeichert noch an mich oder Dritte übermittelt. Es gibt keine Cookies, kein Tracking, keine Analyse-Dienste und keine Werbung.</p>
+  <p>Beim Aufruf der Seite verarbeitet der Hosting-Anbieter (GitHub Pages, GitHub Inc., USA) technisch notwendige Verbindungsdaten wie die IP-Adresse in Server-Logs. Darauf habe ich keinen Einfluss. Weitere Informationen findest du in der Datenschutzerklärung von GitHub.</p>
+  <p>Links im Tab „Suche &amp; KI“ öffnen Dienste Dritter (z. B. Suchmaschinen und KI-Anbieter). Erst mit dem Klick verlässt du diese Seite, und deren Datenschutzbestimmungen gelten. Gibst du dort Fragen ein, gelangen diese zum jeweiligen Anbieter. Gib dort keine vertraulichen Daten ein.</p>
+  <p>Wenn du den Rechner per WhatsApp, E-Mail oder „Teilen“ versendest, geschieht das über deine eigene App. Der Budgetrechner sendet selbst nichts.</p>
+  <p class="muted" style="font-size:.85em">Keine Finanz-, Anlage-, Steuer- oder Rechtsberatung. Alle Ergebnisse sind Orientierungswerte ohne Gewähr.</p>
+  <button class="btn block" id="btnLegal">Schließen</button>
 </div></div>
 
 <div id="report"></div>
@@ -824,7 +843,7 @@ document.addEventListener('click',e=>{
     view:()=>{state.view=d.v;renderBilanz();sfx('tap');},
     pdf:()=>makePDF(), csv:()=>downloadCSV(), json:()=>saveJSON(),
     loadjson:()=>$('#fileJson').click(),
-    wa:()=>sendWA(), mail:()=>sendMail(), share:()=>shareFile(), refreshMsg:()=>refreshMsg(true),
+    wa:()=>sendWA(), mail:()=>sendMail(), share:()=>shareFile(), legal:()=>{$('#legal').classList.add('show');sfx&&sfx('tap');}, saveSelf:()=>saveSelf(), refreshMsg:()=>refreshMsg(true),
     prov:()=>openProv(d.id), qGo:()=>openProv($('#qDefault').value),
     qChip:()=>{const t=$('#qText');t.value=d.t;t.focus();sfx('tap');}
   };
@@ -968,7 +987,11 @@ function sendMail(){
   location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
 }
 const fileName=(ext)=>`${(state.title||'Haushaltsbuch').replace(/[^\wäöüÄÖÜß\- ]+/g,'').trim().replace(/\s+/g,'-')||'Haushaltsbuch'}.${ext}`;
-function download(blob,name){
+async function download(blob,name){
+  try{
+    const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+    if(dl){await dl.save({filename:name,data:blob});return;}
+  }catch(e){}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
   setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
 }
@@ -1021,6 +1044,16 @@ $('#fileJson').addEventListener('change',e=>{
   };
   rd.readAsText(f);e.target.value='';
 });
+async function saveSelf(){
+  try{
+    const r=await fetch(location.href.split('#')[0],{cache:'no-store'});
+    if(!r.ok)throw new Error('http');
+    const t=await r.text();
+    if(t.indexOf('<html')<0)throw new Error('html');
+    await download(new Blob([t],{type:'text/html'}),'budgetrechner.html');
+    sfx('ok');toast('Rechner gespeichert – Datei öffnen, fertig.');
+  }catch(e){toast('Speichern nicht möglich – bitte im Browser-Menü „Seite speichern“ wählen.');}
+}
 async function shareFile(){
   const title='Haushaltsbilanz – '+(state.title||'Budgetrechner'),text=$('#msgBody').value||summaryText();
   const data={title:title,text:text};
@@ -1146,6 +1179,7 @@ $('#btnSound').addEventListener('click',e=>{
   if(soundOn){ensureAudio();setTimeout(()=>sfx('ok'),30);haptic(10);}
 });
 $('#btnInfo').addEventListener('click',()=>{sfx('tap');$('#welcome').classList.add('show');});
+$('#btnLegal').addEventListener('click',()=>$('#legal').classList.remove('show'));
 $('#btnWelcome').addEventListener('click',()=>{$('#welcome').classList.remove('show');sfx('ok');haptic(10);});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 window.addEventListener('afterprint',()=>document.body.classList.remove('printing'));
